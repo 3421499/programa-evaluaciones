@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Programación de Evaluaciones · Gimnasio Médico</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+</head>
+<body>
+
+  <div class="header">
+    <img src="logo.png" alt="Gimnasio Médico" class="header-logo">
+    <div>
+      <div class="header-title">Programación de Evaluaciones</div>
+      <div class="header-sub">Centro Clínico La Serena</div>
+    </div>
+  </div>
+
+  <div class="app-body">
+
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-num" id="stat-total">0</div><div class="stat-label">Pacientes</div></div>
+      <div class="stat-card"><div class="stat-num" id="stat-pendientes">0</div><div class="stat-label">Eval. pendientes</div></div>
+      <div class="stat-card"><div class="stat-num" id="stat-mes">0</div><div class="stat-label">Este mes</div></div>
+    </div>
+
+    <div class="tab-row">
+      <button class="tab active" id="tab-btn-lista" onclick="switchTab('lista')">
+        <i class="ti ti-users" aria-hidden="true"></i> Pacientes
+      </button>
+      <button class="tab" id="tab-btn-nuevo" onclick="switchTab('nuevo')">
+        <i class="ti ti-plus" aria-hidden="true"></i> Nueva evaluación
+      </button>
+    </div>
+
+    <!-- LISTA -->
+    <div id="tab-lista">
+      <div class="search-bar">
+        <input type="text" id="search-input" placeholder="Buscar por nombre o RUT..." oninput="renderLista()">
+        <button onclick="renderLista()"><i class="ti ti-search" aria-hidden="true"></i></button>
+      </div>
+      <div class="section-title">Pacientes registrados</div>
+      <div id="lista-pacientes"><div class="empty"><i class="ti ti-loader" style="font-size:28px;display:block;margin-bottom:8px"></i>Cargando...</div></div>
+    </div>
+
+    <!-- NUEVO -->
+    <div id="tab-nuevo" style="display:none">
+      <div class="form-card">
+        <div class="section-title" style="margin-bottom:14px">Datos del paciente y evaluación inicial</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Nombre completo *</label>
+            <input type="text" id="f-nombre" placeholder="Ej: Juan Pérez González">
+          </div>
+          <div class="form-group">
+            <label>RUT</label>
+            <input type="text" id="f-rut" placeholder="12.345.678-9">
+          </div>
+          <div class="form-group">
+            <label>Teléfono</label>
+            <input type="text" id="f-tel" placeholder="+56 9 1234 5678">
+          </div>
+          <div class="form-group">
+            <label>Correo electrónico</label>
+            <input type="email" id="f-email" placeholder="correo@email.com">
+          </div>
+          <div class="form-group">
+            <label>Fecha evaluación inicial *</label>
+            <input type="date" id="f-fecha">
+          </div>
+          <div class="form-group">
+            <label>Hora</label>
+            <input type="time" id="f-hora">
+          </div>
+          <div class="form-group full">
+            <label>Diagnóstico / Observaciones</label>
+            <textarea id="f-obs" placeholder="Notas de la evaluación inicial..."></textarea>
+          </div>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <button class="btn-primary" onclick="guardarPaciente()">
+            <i class="ti ti-device-floppy" aria-hidden="true"></i>
+            Guardar y programar evaluaciones
+          </button>
+          <span class="hint">La 2ª evaluación se agenda automáticamente a 6 semanas</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- MODAL AGREGAR EVALUACIÓN -->
+  <div class="modal-bg" id="modal-bg">
+    <div class="modal">
+      <div class="modal-title" id="modal-title">Agregar evaluación</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Fecha *</label>
+          <input type="date" id="m-fecha">
+        </div>
+        <div class="form-group">
+          <label>Hora</label>
+          <input type="time" id="m-hora">
+        </div>
+        <div class="form-group full">
+          <label>Observaciones</label>
+          <textarea id="m-obs" placeholder="Notas de esta evaluación..."></textarea>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn-primary" onclick="guardarEval()">
+          <i class="ti ti-check" aria-hidden="true"></i> Guardar
+        </button>
+        <button class="btn-secondary" onclick="cerrarModal()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR EVALUACIÓN -->
+  <div class="modal-bg" id="modal-edit-bg">
+    <div class="modal">
+      <div class="modal-title" id="modal-edit-title">Editar evaluación</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Fecha *</label>
+          <input type="date" id="me-fecha">
+        </div>
+        <div class="form-group">
+          <label>Hora</label>
+          <input type="time" id="me-hora">
+        </div>
+        <div class="form-group full">
+          <label>Observaciones</label>
+          <textarea id="me-obs" placeholder="Notas de esta evaluación..."></textarea>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn-primary" onclick="guardarEdicion()">
+          <i class="ti ti-check" aria-hidden="true"></i> Actualizar
+        </button>
+        <button class="btn-secondary" onclick="cerrarModalEdit()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>
