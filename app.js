@@ -5,7 +5,6 @@ import {
   deleteDoc, doc, query, orderBy
 } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
 
-// ── 🔴 REEMPLAZA CON TU CONFIGURACIÓN DE FIREBASE ────────────────────────────
 const firebaseConfig = {
   apiKey:            "AIzaSyAVxAKN8dSFpdx0SlobL3UJ8uCaifhcq6M",
   authDomain:        "programa-evaluaciones-gm.firebaseapp.com",
@@ -14,18 +13,15 @@ const firebaseConfig = {
   messagingSenderId: "607195543123",
   appId:             "1:607195543123:web:aef3908c44b7f17c1eb8a6"
 };
-// ─────────────────────────────────────────────────────────────────────────────
 
 const app = initializeApp(firebaseConfig);
 const db  = getFirestore(app);
 
-// ── Estado local ─────────────────────────────────────────────────────────────
-let pacientes         = [];
-let modalPacienteId   = null;
-let editPacienteId    = null;
-let editEvalIndex     = null;
+let pacientes       = [];
+let modalPacienteId = null;
+let editPacienteId  = null;
+let editEvalIndex   = null;
 
-// ── Helpers de fecha ─────────────────────────────────────────────────────────
 function addWeeks(dateStr, w) {
   const d = new Date(dateStr + "T12:00:00");
   d.setDate(d.getDate() + w * 7);
@@ -47,18 +43,18 @@ function initials(name) {
   return name.split(" ").slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
 }
 
-function evalStatus(dateStr) {
-  if (!dateStr) return { label: "Sin fecha", cls: "badge-future" };
+// Estado basado en campo manual "realizada", no solo en fecha
+function evalStatus(ev) {
+  if (ev.realizada) return { label: "Realizada", cls: "badge-done" };
+  if (!ev.fecha)    return { label: "Sin fecha",  cls: "badge-future" };
   const hoy  = new Date(); hoy.setHours(0,0,0,0);
-  const d    = new Date(dateStr + "T12:00:00");
+  const d    = new Date(ev.fecha + "T12:00:00");
   const diff = Math.ceil((d - hoy) / (1000 * 60 * 60 * 24));
-  if (diff < 0)  return { label: "Realizada",       cls: "badge-done"   };
-  if (diff === 0) return { label: "Hoy",             cls: "badge-today"  };
-  if (diff <= 7)  return { label: `En ${diff} días`, cls: "badge-soon"   };
-  return { label: formatDate(dateStr), cls: "badge-future" };
+  if (diff === 0) return { label: "Hoy",             cls: "badge-today" };
+  if (diff <= 7)  return { label: `En ${diff} días`, cls: "badge-soon"  };
+  return { label: formatDate(ev.fecha), cls: "badge-future" };
 }
 
-// ── Toast ─────────────────────────────────────────────────────────────────────
 function showToast(msg) {
   let t = document.getElementById("toast");
   if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; document.body.appendChild(t); }
@@ -67,10 +63,9 @@ function showToast(msg) {
   setTimeout(() => t.classList.remove("show"), 2800);
 }
 
-// ── Firestore: cargar ─────────────────────────────────────────────────────────
 async function cargarPacientes() {
   try {
-    const q   = query(collection(db, "pacientes"), orderBy("creadoEn", "desc"));
+    const q    = query(collection(db, "pacientes"), orderBy("creadoEn", "desc"));
     const snap = await getDocs(q);
     pacientes  = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (e) {
@@ -80,7 +75,6 @@ async function cargarPacientes() {
   renderLista();
 }
 
-// ── Firestore: guardar paciente ───────────────────────────────────────────────
 window.guardarPaciente = async function () {
   const nombre = document.getElementById("f-nombre").value.trim();
   const fecha  = document.getElementById("f-fecha").value;
@@ -88,13 +82,13 @@ window.guardarPaciente = async function () {
 
   const nuevo = {
     nombre,
-    rut:        document.getElementById("f-rut").value.trim(),
-    tel:        document.getElementById("f-tel").value.trim(),
-    email:      document.getElementById("f-email").value.trim(),
-    creadoEn:   new Date().toISOString(),
+    rut:      document.getElementById("f-rut").value.trim(),
+    tel:      document.getElementById("f-tel").value.trim(),
+    email:    document.getElementById("f-email").value.trim(),
+    creadoEn: new Date().toISOString(),
     evaluaciones: [
-      { num: 1, fecha, hora: document.getElementById("f-hora").value, obs: document.getElementById("f-obs").value.trim() },
-      { num: 2, fecha: addWeeks(fecha, 6), hora: "", obs: "" }
+      { num: 1, fecha, hora: document.getElementById("f-hora").value, obs: document.getElementById("f-obs").value.trim(), realizada: false },
+      { num: 2, fecha: addWeeks(fecha, 6), hora: "", obs: "", realizada: false }
     ]
   };
 
@@ -102,20 +96,14 @@ window.guardarPaciente = async function () {
     const ref = await addDoc(collection(db, "pacientes"), nuevo);
     pacientes.unshift({ id: ref.id, ...nuevo });
     showToast("Paciente guardado. 2ª evaluación programada para el " + formatDate(addWeeks(fecha, 6)));
-  } catch (e) {
-    alert("Error al guardar: " + e.message); return;
-  }
+  } catch (e) { alert("Error al guardar: " + e.message); return; }
 
-  // Limpiar form
   ["f-nombre","f-rut","f-tel","f-email","f-hora","f-obs"].forEach(id => document.getElementById(id).value = "");
   document.getElementById("f-fecha").value = new Date().toISOString().split("T")[0];
 
-  updateStats();
-  switchTab("lista");
-  renderLista();
+  updateStats(); switchTab("lista"); renderLista();
 };
 
-// ── Firestore: agregar evaluación ─────────────────────────────────────────────
 window.abrirModal = function (pid) {
   modalPacienteId = pid;
   const p       = pacientes.find(x => x.id === pid);
@@ -139,7 +127,7 @@ window.guardarEval = async function () {
   const p = pacientes.find(x => x.id === modalPacienteId);
   if (!p) return;
 
-  const nueva = { num: p.evaluaciones.length + 1, fecha, hora: document.getElementById("m-hora").value, obs: document.getElementById("m-obs").value.trim() };
+  const nueva = { num: p.evaluaciones.length + 1, fecha, hora: document.getElementById("m-hora").value, obs: document.getElementById("m-obs").value.trim(), realizada: false };
   p.evaluaciones.push(nueva);
 
   try {
@@ -147,12 +135,9 @@ window.guardarEval = async function () {
     showToast(ordinal(nueva.num) + " guardada para el " + formatDate(fecha));
   } catch (e) { alert("Error: " + e.message); p.evaluaciones.pop(); return; }
 
-  cerrarModal();
-  updateStats();
-  renderLista();
+  cerrarModal(); updateStats(); renderLista();
 };
 
-// ── Firestore: editar evaluación ──────────────────────────────────────────────
 window.abrirEdicion = function (pid, idx) {
   editPacienteId = pid;
   editEvalIndex  = idx;
@@ -184,18 +169,25 @@ window.guardarEdicion = async function () {
   try {
     await updateDoc(doc(db, "pacientes", p.id), { evaluaciones: p.evaluaciones });
     showToast("Evaluación actualizada.");
-  } catch (err) {
-    alert("Error: " + err.message);
-    Object.assign(e, anterior);
-    return;
-  }
+  } catch (err) { alert("Error: " + err.message); Object.assign(e, anterior); return; }
 
-  cerrarModalEdit();
-  updateStats();
-  renderLista();
+  cerrarModalEdit(); updateStats(); renderLista();
 };
 
-// ── Firestore: eliminar paciente ──────────────────────────────────────────────
+// Marcar/desmarcar evaluación como realizada manualmente
+window.toggleRealizada = async function (pid, idx) {
+  const p = pacientes.find(x => x.id === pid);
+  const e = p.evaluaciones[idx];
+  e.realizada = !e.realizada;
+
+  try {
+    await updateDoc(doc(db, "pacientes", p.id), { evaluaciones: p.evaluaciones });
+    showToast(e.realizada ? "Marcada como realizada." : "Marcada como pendiente.");
+  } catch (err) { alert("Error: " + err.message); e.realizada = !e.realizada; return; }
+
+  updateStats(); renderLista();
+};
+
 window.eliminarPaciente = async function (pid) {
   if (!confirm("¿Eliminar este paciente y todas sus evaluaciones? Esta acción no se puede deshacer.")) return;
   try {
@@ -206,7 +198,6 @@ window.eliminarPaciente = async function (pid) {
   updateStats(); renderLista();
 };
 
-// ── UI: stats ─────────────────────────────────────────────────────────────────
 function updateStats() {
   const hoy = new Date(); hoy.setHours(0,0,0,0);
   const mes = hoy.getMonth(), anio = hoy.getFullYear();
@@ -215,16 +206,16 @@ function updateStats() {
     p.evaluaciones.forEach(ev => {
       if (!ev.fecha) return;
       const d = new Date(ev.fecha + "T12:00:00");
-      if (d >= hoy) pendientes++;
+      // Solo cuenta como pendiente si NO está marcada como realizada
+      if (!ev.realizada && d >= hoy) pendientes++;
       if (d.getMonth() === mes && d.getFullYear() === anio) esteMes++;
     });
   });
-  document.getElementById("stat-total").textContent     = pacientes.length;
+  document.getElementById("stat-total").textContent      = pacientes.length;
   document.getElementById("stat-pendientes").textContent = pendientes;
   document.getElementById("stat-mes").textContent        = esteMes;
 }
 
-// ── UI: tabs ──────────────────────────────────────────────────────────────────
 window.switchTab = function (t) {
   document.getElementById("tab-lista").style.display = t === "lista" ? "block" : "none";
   document.getElementById("tab-nuevo").style.display = t === "nuevo" ? "block" : "none";
@@ -232,7 +223,6 @@ window.switchTab = function (t) {
   document.getElementById("tab-btn-nuevo").classList.toggle("active", t === "nuevo");
 };
 
-// ── UI: lista ─────────────────────────────────────────────────────────────────
 window.renderLista = function () {
   const q        = document.getElementById("search-input").value.toLowerCase().trim();
   const filtered = pacientes.filter(p =>
@@ -250,7 +240,9 @@ window.renderLista = function () {
 
   el.innerHTML = filtered.map(p => {
     const evHtml = p.evaluaciones.map((ev, idx) => {
-      const s = evalStatus(ev.fecha);
+      const s = evalStatus(ev);
+      const btnTitle = ev.realizada ? "Marcar como pendiente" : "Marcar como realizada";
+      const btnIcon  = ev.realizada ? "ti-x" : "ti-check";
       return `
         <div class="eval-item">
           <div class="eval-num">${ev.num}</div>
@@ -261,6 +253,9 @@ window.renderLista = function () {
           </div>
           <span class="eval-badge ${s.cls}">${s.label}</span>
           <div class="eval-actions">
+            <button class="btn-icon${ev.realizada ? ' realizada-btn' : ''}" onclick="toggleRealizada('${p.id}',${idx})" title="${btnTitle}">
+              <i class="ti ${btnIcon}" aria-hidden="true"></i>
+            </button>
             <button class="btn-icon" onclick="abrirEdicion('${p.id}',${idx})" title="Editar">
               <i class="ti ti-edit" aria-hidden="true"></i>
             </button>
@@ -296,6 +291,5 @@ window.renderLista = function () {
   }).join("");
 };
 
-// ── Init ──────────────────────────────────────────────────────────────────────
 document.getElementById("f-fecha").value = new Date().toISOString().split("T")[0];
 cargarPacientes();

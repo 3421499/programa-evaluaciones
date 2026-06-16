@@ -195,7 +195,9 @@ body {
   transition: background 0.15s, color 0.15s;
 }
 .btn-icon:hover { background: #fdf2f2; color: var(--gm-red); }
-.btn-icon.danger:hover { background: #fdf2f2; color: var(--gm-red); border-color: var(--gm-red); }
+.btn-icon.danger:hover    { background: #fdf2f2; color: var(--gm-red); border-color: var(--gm-red); }
+.btn-icon.realizada-btn  { background: #d4edda; color: #155724; border-color: #c3e6cb; }
+.btn-icon.realizada-btn:hover { background: #c3e6cb; }
 
 /* ── Patient card ── */
 .patient-card {
